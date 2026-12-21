@@ -82,3 +82,4 @@ input{font:600 17px system-ui;padding:14px 16px;border-radius:12px;border:1px so
 #rivalFill{height:100%;width:100%;background:#ff3b30;transition:width .2s}
 #btns{display:flex;flex-direction:column;gap:8px;align-items:center}
 #wname{font-size:11px;letter-spacing:.12em;opacity:.8}
+.big.zom{background:#3d7a2e}

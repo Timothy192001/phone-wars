@@ -4,13 +4,19 @@ Two phones, real-world camera view, a first-person pistol on screen. Point your 
 player and tap to fire. Body tracking (Google MediaPipe) decides whether you hit (body or headshot),
 and the hit is sent to the other phone over a direct phone-to-phone link (PeerJS / WebRTC).
 
-## Play it now
-Live on GitHub Pages: https://timothy192001.github.io/phone-wars/ (built files are in docs/; rebuild with `npx vite build --outDir docs`).
-
-## Put it online elsewhere (optional)
+## Put it online (2 minutes, free)
 1. Go to https://app.netlify.com/drop on your Mac.
 2. Drag the **dist** folder (or the unzipped "Reality-Tag-site" folder) onto the page.
 3. Netlify gives you an https link. Open it on both phones. (The camera only works on https links.)
+
+## What's new in version 3
+- **Realistic first-person AK-47 with textured arms** and real fire / reload animations, plus recoil, muzzle flash and ejected shells.
+- **Zombie mode (solo)**: mutants spawn around you in the real world and stay anchored as you turn your phone (gyroscope).
+  They walk or run at you and attack. Waves get bigger and faster. Headshots kill instantly; red arrows point to mutants off-screen.
+
+## Credits
+- "AK47" 3D model by kursat_sokmen (https://skfb.ly/6UEL9), licensed CC BY 4.0; arms rig/animations from three-fps by mohsenheydari (MIT).
+- Mutant character and animations by Mixamo (mixamo.com).
 
 ## What's new in version 2
 - **Rifle** with full-auto (hold to fire), red-dot sight, two-handed grip. Switch with the RIFLE/PISTOL button.

@@ -52,3 +52,13 @@ export function sfxReload() {
 export function sfxHitMarker(head) { if (!ctx) return; const t = ctx.currentTime; tone(t, head ? 2400 : 1700, head ? 2200 : 1500, 0.07, 0.35, 'triangle'); }
 export function sfxKill() { if (!ctx) return; const t = ctx.currentTime; tone(t, 900, 900, 0.09, 0.3, 'square'); tone(t + 0.1, 1350, 1350, 0.16, 0.3, 'square'); }
 export function sfxHurt() { if (!ctx) return; const t = ctx.currentTime; tone(t, 120, 50, 0.25, 1.2); noise(t, 0.15, 'lowpass', 500, 1, 0.8); }
+export function sfxGrowl() {
+  if (!ctx) return; const t = ctx.currentTime, d = 0.9 + Math.random() * 0.5;
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(70 + Math.random() * 30, t); o.frequency.linearRampToValueAtTime(45, t + d);
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 13; const lg = ctx.createGain(); lg.gain.value = 18; lfo.connect(lg).connect(o.frequency);
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600; f.Q.value = 4;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(f).connect(g).connect(master); g.connect(verb);
+  o.start(t); lfo.start(t); o.stop(t + d); lfo.stop(t + d);
+  noise(t, d * 0.8, 'bandpass', 380, 3, 0.12, 0.1);
+}

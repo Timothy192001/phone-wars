@@ -18,6 +18,8 @@
     "three": "^0.160.0"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "fbx2gltf": "^0.9.7-p1",
     "vite": "^5.4.21"
   }
 }

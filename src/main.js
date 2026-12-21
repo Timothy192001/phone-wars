@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { Gun } from './gun.js';
+import { FPSWeapon } from './fpsweapon.js';
+import { Zombies } from './enemies.js';
 import { Vision } from './vision.js';
 import { Net } from './net.js';
 import * as sfx from './audio.js';
@@ -12,12 +14,12 @@ const DEBUG = params.has('debug');    // show tracked body points
 // ---- tuning ----
 const WEAPONS = {
   pistol: { label: 'PISTOL', mag: 12, reload: 1.6, gap: 0.17, body: 25, head: 50, auto: false },
-  rifle:  { label: 'RIFLE',  mag: 30, reload: 2.3, gap: 0.1,  body: 14, head: 34, auto: true },
+  rifle:  { label: 'AK-47',  mag: 30, reload: 2.3, gap: 0.1,  body: 14, head: 34, auto: true },
 };
 const CFG = { maxHp: 100, respawn: 5, win: 10 };
 
 const state = {
-  mode: 'menu', weapon: 'pistol', ammo: { pistol: 12, rifle: 30 }, reloading: false, lastShot: 0, trigger: false,
+  mode: 'menu', weapon: 'rifle', ammo: { pistol: 12, rifle: 30 }, reloading: false, lastShot: 0, trigger: false,
   hp: CFG.maxHp, dead: false, me: 0, them: 0, myName: 'You', rivalName: 'Rival', over: false, solo: false,
 };
 const W = () => WEAPONS[state.weapon];
@@ -27,8 +29,19 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antiali
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-const gun = new Gun(renderer);
+renderer.autoClear = false;
+let gun = new Gun(renderer); gun.select('rifle', true);   // fallback until the realistic model loads
+const fpw = new FPSWeapon(renderer);
+fpw.load('./models/ak47.glb').then(() => { fpw.resize(innerWidth, innerHeight); gun = fpw; }).catch((e) => console.warn('AK model failed, using fallback', e));
 const video = $('cam');
+const zombies = new Zombies(renderer, {
+  onWave(n) { $('sThem').textContent = n; banner(`WAVE ${n}`, 1600); sfx.sfxGrowl?.(); },
+  onKill(k) { state.me = k; updateScore(); showHitMarker('kill'); sfx.sfxKill(); },
+  onPlayerHit(dmg) { takeHit(dmg, false, 'A mutant'); },
+  onSpawn() { if (Math.random() < 0.5) sfx.sfxGrowl?.(); },
+});
+let zombiesReady = null;
+const loadZombies = () => (zombiesReady ??= zombies.load().catch((e) => { console.error(e); feed('Enemies failed to load'); }));
 const vision = new Vision(video);
 const dbg = $('dbg').getContext('2d');
 const fxc = $('fx'), fx = fxc.getContext('2d');
@@ -36,7 +49,7 @@ let particles = [];
 
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false); gun.resize(w, h);
+  renderer.setSize(w, h, false); gun.resize(w, h); fpw.resize(w, h); zombies.resize(w, h);
   $('dbg').width = w; $('dbg').height = h;
   const dpr = Math.min(devicePixelRatio, 2); fxc.width = w * dpr; fxc.height = h * dpr; fx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
@@ -46,13 +59,17 @@ let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (state.mode === 'play') {
-    vision.update();
-    const hit = vision.test(innerWidth, innerHeight, innerWidth / 2, innerHeight / 2);
+    let hit;
+    if (state.zombie) { const a = zombies.aim(); hit = a && { zone: a.zone }; }
+    else { vision.update(); hit = vision.test(innerWidth, innerHeight, innerWidth / 2, innerHeight / 2); }
     $('cross').className = hit ? (hit.zone === 'head' ? 'on head' : 'on') : '';
     if (DEBUG) vision.drawDebug(dbg, innerWidth, innerHeight);
     if (state.trigger && W().auto) tryFire();
   }
+  renderer.clear();
+  if (state.zombie) { zombies.update(dt); zombies.render(); renderer.clearDepth(); }
   gun.update(dt); gun.render(); drawFx(dt);
+  if (state.zombie && state.mode === 'play') zombies.drawArrows(fx, innerWidth, innerHeight);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -101,6 +118,7 @@ async function startCamera() {
 let lastOri = null;
 function onOrient(e) {
   if (e.alpha == null) return;
+  zombies.orient(e);
   const landscape = innerWidth > innerHeight;
   const yaw = e.alpha, pitch = landscape ? e.gamma : e.beta;
   if (lastOri) {
@@ -159,6 +177,7 @@ const msg = (t) => ($('menuMsg').textContent = t);
 
 async function prepare() {
   await startCamera();
+  if (state.zombie) { msg('Loading enemies…'); await loadZombies(); return; }
   if (!vision.ready && !TEST && !vision.loading) {
     vision.loading = true;
     vision.init().then(() => feed('Body tracking ready')).catch((e) => { console.error(e); feed('Body tracking failed to load — reload the page'); vision.loading = false; });
@@ -190,7 +209,8 @@ $('btnJoin').onclick = async () => {
 
 $('btnSolo').onclick = async () => {
   startCommon(); msg('');
-  try { await prepare(); state.solo = true; beginPlay(); setStatus('Solo practice'); $('rivalName').textContent = 'HITS'; }
+  state.solo = true; state.zombie = true;
+  try { await prepare(); msg(''); beginPlay(); }
   catch (e) { msg(errText(e)); }
 };
 $('btnCancel').onclick = () => { net.close(); net = new Net(handlers()); $('lobby').hidden = true; $('menu').hidden = false; state.mode = 'menu'; };
@@ -205,6 +225,7 @@ function beginPlay() {
   state.mode = 'play'; $('menu').hidden = true; $('lobby').hidden = true; $('hud').hidden = false;
   $('rival').hidden = state.solo;
   if (!state.solo) setStatus(net.statusText(), true);
+  if (state.zombie) { setStatus('Zombie mode'); $('meLbl').textContent = 'KILLS'; $('rivalName').textContent = 'WAVE'; }
   resetMatch();
 }
 
@@ -213,6 +234,7 @@ function resetMatch() {
   Object.assign(state, { reloading: false, hp: CFG.maxHp, dead: false, me: 0, them: 0, over: false, trigger: false });
   state.ammo = { pistol: WEAPONS.pistol.mag, rifle: WEAPONS.rifle.mag };
   $('banner').hidden = true; $('dead').hidden = true; setRivalHp(100); updateHud(); updateScore();
+  if (state.zombie) { zombies.start(); }
 }
 
 function onDown(e) {
@@ -222,6 +244,7 @@ function onDown(e) {
 }
 function onUp() { state.trigger = false; }
 addEventListener('pointerdown', onDown, { passive: false });
+addEventListener('pointermove', (e) => { if (state.zombie && e.buttons) zombies.dragLook(e.movementX || 0, e.movementY || 0); });
 addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
 
 function tryFire(fromTap = false) {
@@ -231,12 +254,21 @@ function tryFire(fromTap = false) {
   if (state.ammo[state.weapon] <= 0) { if (fromTap) { sfx.sfxDry(); reload(); } return; }
   state.lastShot = now; state.ammo[state.weapon]--;
   gun.fire(); sfx.sfxShot(state.weapon === 'rifle'); kickScreen();
-  const hit = TEST ? (params.has('hit') ? { zone: params.get('hit') } : null) : vision.test(innerWidth, innerHeight, innerWidth / 2, innerHeight / 2);
-  if (hit) {
-    const head = hit.zone === 'head';
-    showHitMarker(head ? 'head' : ''); sfx.sfxHitMarker(head); impact(head);
-    if (state.solo) { state.me++; updateScore(); }
-    else net.send({ t: 'hit', dmg: head ? w.head : w.body, head });
+  if (state.zombie) {
+    const a = zombies.aim();
+    if (a) {
+      const head = a.zone === 'head';
+      showHitMarker(head ? 'head' : ''); sfx.sfxHitMarker(head); impact(head);
+      zombies.damage(a.z, head ? 100 : 34);
+    }
+  } else {
+    const hit = TEST ? (params.has('hit') ? { zone: params.get('hit') } : null) : vision.test(innerWidth, innerHeight, innerWidth / 2, innerHeight / 2);
+    if (hit) {
+      const head = hit.zone === 'head';
+      showHitMarker(head ? 'head' : ''); sfx.sfxHitMarker(head); impact(head);
+      if (state.solo) { state.me++; updateScore(); }
+      else net.send({ t: 'hit', dmg: head ? w.head : w.body, head });
+    }
   }
   if (state.ammo[state.weapon] === 0) setTimeout(reload, 250);
   updateHud();
@@ -251,24 +283,29 @@ function reload() {
 }
 $('reload').onclick = reload;
 
-$('swap').onclick = () => {
+if ($('swap')) $('swap').onclick = () => {
   if (state.reloading || gun.switchT >= 0) return;
   state.weapon = state.weapon === 'pistol' ? 'rifle' : 'pistol';
   gun.select(state.weapon); sfx.sfxDry(); updateHud();
 };
 
-function takeHit(dmg, head) {
+function takeHit(dmg, head, who = state.rivalName) {
   if (state.dead || state.over) return;
   state.hp = Math.max(0, state.hp - dmg);
   net.send({ t: 'hp', hp: state.hp });
   sfx.sfxHurt(); navigator.vibrate?.(head ? [80, 40, 120] : 90);
   const f = $('flash'); f.classList.add('on'); requestAnimationFrame(() => setTimeout(() => f.classList.remove('on'), 60));
-  feed(head ? `HEADSHOT from ${state.rivalName}` : `Hit by ${state.rivalName}`);
+  feed(head ? `HEADSHOT from ${who}` : `Hit by ${who}`);
   if (state.hp <= 0) die();
   updateHud();
 }
 
 function die() {
+  if (state.zombie) {
+    state.dead = true; state.trigger = false; zombies.stop();
+    endScreen(`OVERRUN`, `Wave ${zombies.wave} · ${zombies.kills} kills`, 'PLAY AGAIN', () => { resetMatch(); });
+    return;
+  }
   state.dead = true; state.trigger = false; state.them++; updateScore();
   net.send({ t: 'died' });
   $('deadBy').textContent = `by ${state.rivalName}`; $('dead').hidden = false;
@@ -282,6 +319,19 @@ function die() {
     }
   }, 1000);
   if (state.them >= CFG.win) endMatch(false);
+}
+
+function banner(text, ms) {
+  const b = $('banner'); b.hidden = false; b.textContent = text; clearTimeout(banner.t);
+  banner.t = setTimeout(() => { if (!state.over && !state.dead) b.hidden = true; }, ms);
+}
+function endScreen(title, sub, btnText, onClick) {
+  state.over = true; state.trigger = false; $('dead').hidden = true;
+  const b = $('banner'); clearTimeout(banner.t); b.hidden = false; b.innerHTML = '';
+  const h = document.createElement('div'); h.textContent = title;
+  const p = document.createElement('div'); p.textContent = sub; p.style.cssText = 'font-size:16px;font-weight:600;opacity:.8;margin-top:6px';
+  const btn = document.createElement('button'); btn.className = 'pill'; btn.style.marginTop = '14px'; btn.textContent = btnText; btn.onclick = onClick;
+  b.append(h, p, btn);
 }
 
 function checkWin() { if (state.me >= CFG.win) { net.send({ t: 'win' }); endMatch(true); } }
@@ -303,7 +353,7 @@ function updateHud() {
   $('ammoN').textContent = state.reloading ? '–' : state.ammo[state.weapon];
   $('ammoMax').textContent = '/ ' + w.mag;
   $('ammo').className = state.ammo[state.weapon] === 0 ? 'empty' : '';
-  $('swap').textContent = state.weapon === 'pistol' ? 'RIFLE' : 'PISTOL';
+  if ($('swap')) $('swap').textContent = state.weapon === 'pistol' ? 'RIFLE' : 'PISTOL';
   $('hpFill').style.width = (state.hp / CFG.maxHp * 100) + '%';
   $('hpFill').className = state.hp <= 35 ? 'low' : '';
 }
@@ -326,7 +376,16 @@ addEventListener('pointerdown', () => { if (state.mode === 'play') wake(); }, { 
 if (TEST) {
   $('menu').hidden = true; $('hud').hidden = false; state.mode = 'play'; state.solo = true;
   video.style.background = 'linear-gradient(#8aa7c4,#6f7f69 60%,#4d5a44)';
-  if (params.get('w') === 'rifle') { state.weapon = 'rifle'; gun.select('rifle', true); }
+  if (params.has('zombies')) {
+    state.zombie = true; $('meLbl').textContent = 'KILLS'; $('rivalName').textContent = 'WAVE'; setStatus('Zombie mode');
+    loadZombies().then(() => {
+      resetMatch(); zombies.wave = 3;
+      const spots = [[0, -4.5, 'walk'], [-2.2, -8, 'run'], [3, -11, 'walk'], [-9, -2, 'walk']];
+      for (const [x, z2, k] of spots) { zombies.spawn(); const zz = zombies.list.at(-1); zz.root.position.set(x, -1.5, z2); zombies.play(zz, k); zz.speed = 0; }
+      zombies.toSpawn = 0;
+      if (params.has('fire')) setTimeout(() => { tryFire(true); }, 900);
+    });
+  }
   updateHud();
   window.__gun = gun;
   if (params.has('fire')) setTimeout(() => { tryFire(true); gun.flashT = 99; gun.shells.forEach((s) => (s.life = 99)); particles.forEach((p) => (p.life = p.max = 99)); }, 500);
