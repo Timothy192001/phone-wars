@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Reality Tag</title>
+  <script type="module" crossorigin src="./assets/index-B8Oyjj-a.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Fjl7dgRm.css">
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="gl"></canvas>
+<canvas id="dbg"></canvas>
+<canvas id="fx"></canvas>
+<div id="vignette"></div>
+<div id="flash"></div>
+
+<div id="hud" hidden>
+  <div id="top">
+    <div id="score"><span id="sMe">0</span><small>YOU</small><i>–</i><small id="rivalName">RIVAL</small><span id="sThem">0</span></div>
+    <div id="status">Solo</div>
+  </div>
+  <div id="rival" hidden><small id="rivalLbl">RIVAL</small><div id="rivalBar"><div id="rivalFill"></div></div></div>
+  <div id="cross"><b></b><b></b><b></b><b></b><span id="hm"></span></div>
+  <div id="feed"></div>
+  <div id="bottom">
+    <div id="hpBox"><div id="hpLbl">HEALTH</div><div id="hpBar"><div id="hpFill"></div></div></div>
+    <div id="btns"><button id="swap" class="pill">RIFLE</button><button id="reload" class="pill">RELOAD</button></div>
+    <div id="ammo"><div id="wname">PISTOL</div><span id="ammoN">12</span><small id="ammoMax">/ 12</small></div>
+  </div>
+  <div id="dead" hidden><h2>ELIMINATED</h2><p id="deadBy"></p><p>Respawn in <span id="respawnT">5</span></p></div>
+  <div id="banner" hidden></div>
+</div>
+
+<div id="menu">
+  <h1>REALITY<br>TAG</h1>
+  <p class="sub">Point your phone at the other player. Tap to fire. First to 10 wins.</p>
+  <input id="name" maxlength="12" placeholder="Your name" autocomplete="off">
+  <button id="btnHost" class="big">Create game</button>
+  <div class="row"><input id="code" inputmode="numeric" maxlength="4" placeholder="Code"><button id="btnJoin" class="big alt">Join</button></div>
+  <button id="btnSolo" class="link">Solo practice (no second phone)</button>
+  <p id="menuMsg"></p>
+  <p class="fine">Play outdoors or in open space, only with people who are playing. Needs camera access.</p>
+</div>
+
+<div id="lobby" hidden>
+  <p>Game code</p>
+  <div id="lobbyCode">----</div>
+  <p id="lobbyMsg">Waiting for the other phone to join…</p>
+  <button id="btnCancel" class="link">Cancel</button>
+</div>
+
+</body>
+</html>
