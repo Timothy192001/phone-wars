@@ -42,12 +42,14 @@ export function sfxShot(rifle = false) {
   noise(t + 0.09, 0.03, 'bandpass', 4500, 6, 0.15);       // slide clack
 }
 export function sfxDry() { if (!ctx) return; const t = ctx.currentTime; noise(t, 0.03, 'bandpass', 3200, 8, 0.5); }
-export function sfxReload() {
-  if (!ctx) return; const t = ctx.currentTime;
-  noise(t + 0.15, 0.05, 'bandpass', 1800, 5, 0.5);  // mag out
-  noise(t + 0.8, 0.06, 'bandpass', 1400, 4, 0.7);   // mag in
-  noise(t + 1.25, 0.04, 'bandpass', 3800, 6, 0.6);  // slide rack
-  noise(t + 1.33, 0.05, 'bandpass', 2600, 6, 0.6);
+// at: seconds of each action, from the weapon's reload animation (rack = null when the bolt is not pulled)
+export function sfxReload(at) {
+  if (!ctx) return; const t = ctx.currentTime, { out, in: into, rack } = at || { out: 0.15, in: 0.8, rack: 1.25 };
+  noise(t + out, 0.05, 'bandpass', 1800, 5, 0.5);  // mag out
+  noise(t + into, 0.06, 'bandpass', 1400, 4, 0.7); // mag in
+  if (rack == null) return;
+  noise(t + rack, 0.04, 'bandpass', 3800, 6, 0.6); // bolt back
+  noise(t + rack + 0.1, 0.05, 'bandpass', 2600, 6, 0.6);
 }
 export function sfxHitMarker(head) { if (!ctx) return; const t = ctx.currentTime; tone(t, head ? 2400 : 1700, head ? 2200 : 1500, 0.07, 0.35, 'triangle'); }
 export function sfxKill() { if (!ctx) return; const t = ctx.currentTime; tone(t, 900, 900, 0.09, 0.3, 'square'); tone(t + 0.1, 1350, 1350, 0.16, 0.3, 'square'); }
