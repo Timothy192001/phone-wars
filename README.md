@@ -9,13 +9,20 @@ and the hit is sent to the other phone over a direct phone-to-phone link (PeerJS
 2. Drag the **dist** folder (or the unzipped "Reality-Tag-site" folder) onto the page.
 3. Netlify gives you an https link. Open it on both phones. (The camera only works on https links.)
 
+## What's new in version 4
+- **New detailed rifle** built from separate PBR parts: steel receiver and dust cover, M-LOK handguard, barrel and flash hider,
+  top rail, reflex + iron sights, laser module, stippled grip, trigger guard and a ribbed magazine with visible rounds.
+- **First-person feel**: breathing sway, spring recoil, cycling bolt, four-prong muzzle flash, smoke, laser pulse and ejected brass.
+- **Two reloads**: a quick magazine change when rounds are left, and a full reload with the bolt pulled when empty (same duration).
+- **Smooth on slower phones**: if frames take too long, the 3D resolution is lowered automatically.
+
 ## What's new in version 3
 - **Realistic first-person AK-47 with textured arms** and real fire / reload animations, plus recoil, muzzle flash and ejected shells.
 - **Zombie mode (solo)**: mutants spawn around you in the real world and stay anchored as you turn your phone (gyroscope).
   They walk or run at you and attack. Waves get bigger and faster. Headshots kill instantly; red arrows point to mutants off-screen.
 
 ## Credits
-- "AK47" 3D model by kursat_sokmen (https://skfb.ly/6UEL9), licensed CC BY 4.0; arms rig/animations from three-fps by mohsenheydari (MIT).
+- Weapon: procedural, in src/weaponparts.js. First-person arms and reload animation come from the "AK47" 3D model by kursat_sokmen (https://skfb.ly/6UEL9), licensed CC BY 4.0; arms rig/animations from three-fps by mohsenheydari (MIT).
 - Mutant character and animations by Mixamo (mixamo.com).
 
 ## What's new in version 2
@@ -36,8 +43,10 @@ and the hit is sent to the other phone over a direct phone-to-phone link (PeerJS
 
 ## Developing
 npm install, npm run dev, npm run build (output in dist/).
-Code: src/gun.js (3D pistol + hand), src/vision.js (hit detection), src/net.js (phone link),
+Code: src/fpsweapon.js (first-person arms, animation, effects), src/weaponparts.js (rifle parts + materials),
+src/gun.js (simple fallback weapon while loading), src/vision.js (hit detection), src/net.js (phone link),
 src/main.js (game rules + HUD), src/audio.js (synth sounds). Tuning numbers are in CFG at the top of main.js.
+public/models/arms.glb is made from ak47.glb with `node tools/strip-weapon.mjs`. The live site is served from docs/ (a copy of dist/).
 
 ## Optional: even faster connection on cellular
 The relay already covers most networks. For the lowest lag, make a free account at metered.ca, copy the

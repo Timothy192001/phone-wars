@@ -32,7 +32,10 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 renderer.autoClear = false;
 let gun = new Gun(renderer); gun.select('rifle', true);   // fallback until the realistic model loads
 const fpw = new FPSWeapon(renderer);
-fpw.load('./models/ak47.glb').then(() => { fpw.resize(innerWidth, innerHeight); gun = fpw; }).catch((e) => console.warn('AK model failed, using fallback', e));
+fpw.load('./models/arms.glb').then(() => {
+  const old = gun; fpw.resize(innerWidth, innerHeight); gun = fpw;
+  old.scene.environment.dispose(); old.scene.traverse((o) => { o.geometry?.dispose(); for (const v of Object.values(o.material || {})) if (v?.isTexture) v.dispose(); o.material?.dispose?.(); }); // free the fallback
+  if (TEST) Object.assign(window, { __gun: gun, __renderer: renderer, __quality: quality }); }).catch((e) => console.warn('Rifle model failed, using fallback', e));
 const video = $('cam');
 const zombies = new Zombies(renderer, {
   onWave(n) { $('sThem').textContent = n; banner(`WAVE ${n}`, 1600); sfx.sfxGrowl?.(); },
@@ -55,8 +58,25 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
+// Keeps the game smooth on slower phones: if frames stay long, render at a lower resolution. If that does not
+// help (for example low-power mode caps the phone at 30 fps), the sharper setting is restored and kept.
+const quality = {
+  steps: [Math.min(devicePixelRatio, 2), 1.5, 1.25, 1].filter((v, i, a) => !i || v < a[0]), i: 0, n: 0, sum: 0, before: 0, done: false,
+  set(i) { this.i = i; renderer.setPixelRatio(this.steps[i]); this.n = -20; this.sum = 0; }, // skip the frames around a resize
+  tick(ms) {
+    if (this.done || ms > 250) return;   // ignore tab switches
+    if (this.n++ < 0) return;
+    this.sum += ms; if (this.n < 90) return;
+    const avg = this.sum / this.n; this.n = 0; this.sum = 0;
+    if (this.before && avg > this.before * 0.92) { this.done = true; this.set(this.i - 1); return; }
+    this.before = 0;
+    if (avg > 21 && this.i < this.steps.length - 1) { this.before = avg; this.set(this.i + 1); }
+  },
+};
+
 let last = performance.now();
 function loop(now) {
+  if (state.mode === 'play') quality.tick(now - last);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (state.mode === 'play') {
     let hit;
@@ -277,7 +297,7 @@ function tryFire(fromTap = false) {
 function reload() {
   const w = W();
   if (state.reloading || state.ammo[state.weapon] === w.mag || state.dead) return;
-  state.reloading = true; gun.startReload(w.reload); sfx.sfxReload(); updateHud();
+  state.reloading = true; sfx.sfxReload(gun.startReload(w.reload, state.ammo[state.weapon] === 0)); updateHud();
   const which = state.weapon;
   setTimeout(() => { state.reloading = false; state.ammo[which] = WEAPONS[which].mag; updateHud(); }, w.reload * 1000);
 }
